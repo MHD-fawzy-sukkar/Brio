@@ -82,7 +82,8 @@ export default {
   'Brio — مسابقات تفاعلية حية': 'Brio — Live interactive quizzes',
   'أنشئ مسابقات ممتعة وشاركها مباشرة مع جمهورك.':
     'Create fun quizzes and share them live with your audience.',
-  'Brio © 2026 — متعة أكثر، إعداد أقل.': 'Brio © 2026 — More fun, less setup.',
+  'جميع الحقوق محفوظة.': 'All rights reserved.',
+  'لينكدإن، يفتح في تبويب جديد': 'LinkedIn, opens in a new tab',
   'اللعب على الشبكة المحلية': 'Play on your local network',
   'افتح نسخة اللعب المحلي على جهاز المقدّم، ثم أضف ملف المسابقة لتبدأ جلسة دون الحاجة إلى الإنترنت.':
     'Open local play on the host computer, then import a quiz file to play without the Internet.',

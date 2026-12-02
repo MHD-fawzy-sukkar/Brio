@@ -10,10 +10,71 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw '.NET Framework C# compiler required' }
 Add-Type -AssemblyName System.Drawing
 $iconPath = Join-Path $package 'Brio.ico'
-$bitmap = New-Object Drawing.Bitmap (Join-Path $root 'apps/web/public/favicon.png')
-$icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
-$iconFile = [IO.File]::Create($iconPath)
-try { $icon.Save($iconFile) } finally { $iconFile.Dispose(); $icon.Dispose(); $bitmap.Dispose() }
+$iconSource = [Drawing.Image]::FromFile((Join-Path $root 'apps/web/public/favicon.png'))
+try {
+    # Write 32-bit bitmap frames for Windows Explorer and WinForms.
+    $iconFrames = foreach ($size in 16, 24, 32, 48, 64, 128, 256) {
+        $frame = [Drawing.Bitmap]::new($size, $size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $frameStream = [IO.MemoryStream]::new()
+        $frameWriter = [IO.BinaryWriter]::new($frameStream)
+        try {
+            $graphics = [Drawing.Graphics]::FromImage($frame)
+            try {
+                $graphics.CompositingMode = [Drawing.Drawing2D.CompositingMode]::SourceCopy
+                $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $graphics.DrawImage($iconSource, 0, 0, $size, $size)
+            } finally { $graphics.Dispose() }
+            $bounds = [Drawing.Rectangle]::new(0, 0, $size, $size)
+            $bitmapData = $frame.LockBits($bounds, [Drawing.Imaging.ImageLockMode]::ReadOnly, $frame.PixelFormat)
+            try {
+                $rowBytes = $size * 4
+                $maskStride = [int]([Math]::Ceiling($size / 32) * 4)
+                $row = [byte[]]::new($rowBytes)
+                $mask = [byte[]]::new($maskStride * $size)
+                $frameWriter.Write([int32]40) # BITMAPINFOHEADER size
+                $frameWriter.Write([int32]$size)
+                $frameWriter.Write([int32]($size * 2)) # Includes the color bitmap and its AND mask.
+                $frameWriter.Write([uint16]1)
+                $frameWriter.Write([uint16]32)
+                $frameWriter.Write([int32]0) # BI_RGB
+                $frameWriter.Write([int32](($rowBytes + $maskStride) * $size))
+                for ($field = 0; $field -lt 4; $field++) { $frameWriter.Write([int32]0) }
+                for ($y = 0; $y -lt $size; $y++) {
+                    $sourceRow = [IntPtr]::Add($bitmapData.Scan0, ($size - 1 - $y) * $bitmapData.Stride)
+                    [Runtime.InteropServices.Marshal]::Copy($sourceRow, $row, 0, $rowBytes)
+                    $frameWriter.Write($row)
+                    for ($x = 0; $x -lt $size; $x++) {
+                        if ($row[$x * 4 + 3] -eq 0) {
+                            $maskIndex = $y * $maskStride + ($x -shr 3)
+                            $mask[$maskIndex] = $mask[$maskIndex] -bor (128 -shr ($x % 8))
+                        }
+                    }
+                }
+                $frameWriter.Write($mask)
+            } finally { $frame.UnlockBits($bitmapData) }
+            [pscustomobject]@{ Size = $size; Bytes = $frameStream.ToArray() }
+        } finally { $frameWriter.Dispose(); $frame.Dispose() }
+    }
+} finally { $iconSource.Dispose() }
+$iconWriter = [IO.BinaryWriter]::new([IO.File]::Create($iconPath))
+try {
+    $iconWriter.Write([uint16]0)
+    $iconWriter.Write([uint16]1)
+    $iconWriter.Write([uint16]$iconFrames.Count)
+    $frameOffset = 6 + 16 * $iconFrames.Count
+    foreach ($frame in $iconFrames) {
+        $dimension = [byte]($frame.Size % 256)
+        $iconWriter.Write($dimension)
+        $iconWriter.Write($dimension)
+        $iconWriter.Write([uint16]0)
+        $iconWriter.Write([uint16]1)
+        $iconWriter.Write([uint16]32)
+        $iconWriter.Write([uint32]$frame.Bytes.Length)
+        $iconWriter.Write([uint32]$frameOffset)
+        $frameOffset += $frame.Bytes.Length
+    }
+    foreach ($frame in $iconFrames) { $iconWriter.Write($frame.Bytes) }
+} finally { $iconWriter.Dispose() }
 $logoPath = Join-Path $root 'apps/web/public/bolt-original.png'
 $appearanceSource = Join-Path $root 'apps/desktop/BrioAppearance.cs'
 $launcherSources = Get-ChildItem -LiteralPath (Join-Path $root 'apps/desktop') -Filter 'BrioLauncher*.cs' | ForEach-Object { $_.FullName }

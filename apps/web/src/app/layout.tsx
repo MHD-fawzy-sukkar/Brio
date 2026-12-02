@@ -71,8 +71,24 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-6 sm:py-8">
             {children}
           </main>
-          <footer className="relative z-10 border-t border-white/80 bg-white/80 py-5 text-center text-xs text-slate-500">
-            <LocalizedText source="Brio © 2026 — متعة أكثر، إعداد أقل." />
+          <footer className="relative z-10 border-t border-slate-200/80 bg-white/80 px-3 py-4 text-center text-xs leading-relaxed text-slate-600">
+            <p>
+              <bdi dir="ltr">
+                © 2026{' '}
+                <a
+                  href="https://www.linkedin.com/in/mohammed-fawzy-sukkar"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-slate-400 underline-offset-2 hover:text-slate-900"
+                >
+                  <span lang="en">Mohammed Fawzy Sukkar</span>
+                  <span className="sr-only">
+                    <LocalizedText source="لينكدإن، يفتح في تبويب جديد" />
+                  </span>
+                </a>
+              </bdi>{' '}
+              · <LocalizedText source="جميع الحقوق محفوظة." />
+            </p>
           </footer>
         </AuthProvider>
       </body>

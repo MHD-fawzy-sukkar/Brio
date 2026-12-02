@@ -67,15 +67,17 @@ partial class BrioSetup : Form {
                 if (updates != null) updates.Report(++extracted * 95 / Math.Max(1, archive.Entries.Count));
             }
         }
-        if (!File.Exists(Path.Combine(target, "Brio.exe")) || !File.Exists(Path.Combine(target, "runtime", "node.exe"))) throw new InvalidDataException("Incomplete package");
+        if (!File.Exists(Path.Combine(target, "Brio.exe")) || !File.Exists(Path.Combine(target, "Brio.ico")) || !File.Exists(Path.Combine(target, "runtime", "node.exe"))) throw new InvalidDataException("Incomplete package");
     }
     void CreateShortcut(string directory, string target) {
         var type = Type.GetTypeFromProgID("WScript.Shell");
         var shell = Activator.CreateInstance(type);
         var link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { Path.Combine(directory, "Brio LAN.lnk") });
         var linkType = link.GetType();
+        string targetDirectory = Path.GetDirectoryName(target);
         linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { target });
-        linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { Path.GetDirectoryName(target) });
+        linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { targetDirectory });
+        linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { Path.Combine(targetDirectory, "Brio.ico") + ",0" });
         linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         System.Runtime.InteropServices.Marshal.FinalReleaseComObject(link);
         System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);
